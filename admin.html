@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم بوابة الميدان | إدارة المحتوى والشكاوى</title>
+  <style>
+    :root {
+      --bg: #f4efe6;
+      --card: #ffffff;
+      --ink: #19221c;
+      --muted: #5a655d;
+      --olive: #193627;
+      --gold: #b5842e;
+      --gold-soft: #f2e5c9;
+      --danger: #9e2a2b;
+      --border: #ddd2be;
+      --radius: 14px;
+      --shadow: 0 10px 26px rgba(25, 34, 28, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.65; min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+    .container { width: min(1180px, 93%); margin: 0 auto; }
+
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .login-card { background: var(--card); border: 1px solid var(--border); border-top: 5px solid var(--olive); border-radius: 18px; padding: 28px; width: min(430px, 100%); box-shadow: var(--shadow); }
+
+    header { position: sticky; top: 0; z-index: 40; background: #fff; border-bottom: 3px solid var(--olive); }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; flex-wrap: wrap; }
+    .brand-title { font-weight: 800; color: var(--olive); font-size: 1.15rem; }
+    .brand-sub { font-size: 0.82rem; color: var(--muted); }
+
+    .app-shell { display: none; padding: 22px 0 48px; }
+    .app-shell.active { display: block; }
+
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn { padding: 9px 15px; border-radius: 999px; border: 1px solid var(--border); background: #fff; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+    .tab-btn.active { background: var(--olive); color: #fff; border-color: var(--olive); }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; align-items: start; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); margin-bottom: 14px; }
+    .card h2, .card h3 { color: var(--olive); margin-bottom: 12px; }
+
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-weight: 700; font-size: 0.88rem; margin-bottom: 5px; color: var(--olive); }
+    .input, .select, .textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink); font-family: inherit; font-size: 0.94rem; }
+
+    .btn { padding: 9px 15px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-primary { background: var(--olive); color: #fff; }
+    .btn-gold { background: var(--gold); color: #fff; }
+    .btn-outline { background: #fff; color: var(--olive); border: 1px solid var(--olive); }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    .item-row { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: #fcfbf8; margin-bottom: 12px; }
+    .item-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+    .badge { background: var(--gold-soft); color: var(--olive); font-size: 0.78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+    .badge-closed { background: #fde8e8; color: var(--danger); }
+    .badge-open { background: #e6f4ea; color: var(--olive); }
+    .meta { font-size: 0.84rem; color: var(--muted); }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+    .preview-box { width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; display: none; }
+    .preview-box.show { display: block; }
+    .row-thumb { width: 76px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #fcfbf8; margin-bottom: 14px; }
+
+    .toast { position: fixed; bottom: 20px; left: 20px; z-index: 90; background: var(--olive); color: #fff; padding: 12px 18px; border-radius: 10px; display: none; font-weight: 700; }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="login-wrap" id="loginScreen">
+    <div class="login-card">
+      <h1 style="color:var(--olive); margin-bottom:6px;">لوحة تحكم بوابة الميدان</h1>
+      <p class="meta" style="margin-bottom:16px;">دخول الإدارة لإدارة الغلاف، الأخبار، المقالات، الخدمات، وقفل/فتح الشكاوى.</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="passInput">كلمة المرور</label>
+          <input class="input" type="password" id="passInput" required />
+        </div>
+        <button class="btn btn-primary" type="submit">دخول</button>
+      </form>
+      <p class="meta" style="margin-top:12px;">التجربة: <code>admin123</code></p>
+    </div>
+  </div>
+
+  <div class="app-shell" id="appShell">
+    <header>
+      <div class="container header-inner">
+        <div>
+          <div class="brand-title">لوحة تحكم بوابة الميدان</div>
+          <div class="brand-sub" id="storageMeter">مزامنة فورية مع الموقع العام</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a class="btn btn-outline" href="./index.html">الانتقال إلى الموقع العام</a>
+          <button class="btn btn-danger" id="logoutBtn" type="button">خروج</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container" style="padding-top:20px;">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="complaints">الشكاوى والقفل</button>
+        <button class="tab-btn" data-tab="hero">صورة الغلاف</button>
+        <button class="tab-btn" data-tab="news">الأخبار</button>
+        <button class="tab-btn" data-tab="articles">المقالات والرموز</button>
+        <button class="tab-btn" data-tab="videos">الفيديوهات</button>
+        <button class="tab-btn" data-tab="directory">الخدمات والدليل</button>
+        <button class="tab-btn" data-tab="backup">نشر ونسخ احتياطي</button>
+      </div>
+
+      <!-- الشكاوى وقفلها -->
+      <section class="panel active" id="tab-complaints">
+        <div class="card">
+          <div class="item-top">
+            <h2>إعدادات استقبال الشكاوى</h2>
+            <span class="badge" id="complaintsStateBadge">مفتوح</span>
+          </div>
+          <div class="switch-row">
+            <div>
+              <strong>حالة استقبال الشكاوى الجديدة</strong>
+              <div class="meta">عند الإغلاق يُمنع إرسال شكاوى جديدة لتجنب الضغط، وتبقى متابعة التذاكر السابقة متاحة.</div>
+            </div>
+            <button class="btn btn-gold" type="button" id="toggleComplaintsBtn">قفل الشكاوى</button>
+          </div>
+          <form id="complaintsConfigForm">
+            <div class="form-group">
+              <label for="closedMsgInput">الرسالة التي تظهر للسكان عند إغلاق الشكاوى</label>
+              <input class="input" id="closedMsgInput" placeholder="استقبال الشكاوى مغلق مؤقتاً لتنظيم المعالجة..." />
+            </div>
+            <button class="btn btn-primary" type="submit">حفظ إعداد القفل</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>صندوق الشكاوى السري</h2>
+          <div id="complaintsList"></div>
+        </div>
+      </section>
+
+      <!-- الغلاف -->
+      <section class="panel" id="tab-hero">
+        <div class="grid-2">
+          <div class="card">
+            <h2>إعدادات صورة الغلاف (رمز الحي)</h2>
+            <form id="heroForm">
+              <div class="form-group"><label for="heroBadgeIn">شارة الغلاف</label><input class="input" id="heroBadgeIn" /></div>
+              <div class="form-group"><label for="heroTitleIn">العنوان الرئيسي</label><input class="input" id="heroTitleIn" required /></div>
+              <div class="form-group"><label for="heroSubIn">الوصف المختصر</label><textarea class="textarea" id="heroSubIn" rows="2"></textarea></div>
+              <div class="form-group"><label for="heroCapIn">تعليق الصورة</label><input class="input" id="heroCapIn" /></div>
+              <div class="form-group"><label for="heroImgUrl">رابط صورة الغلاف (اختياري)</label><input class="input" id="heroImgUrl" placeholder="https://..." /></div>
+              <div class="form-group"><label for="heroImgFile">أو رفع صورة من الهاتف (تُضغط تلقائياً)</label><input class="input" type="file" id="heroImgFile" accept="image/*" /></div>
+              <div class="row-actions">
+                <button class="btn btn-primary" type="submit">حفظ الغلاف</button>
+                <button class="btn btn-outline" type="button" id="heroClearImg">إزالة الصورة</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <h3>معاينة الغلاف</h3>
+            <img class="preview-box show" id="heroPreview" src="" alt="معاينة الغلاف" style="max-height:320px;" />
+            <div class="meta" id="heroImgSource" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- الأخبار -->
+      <section class="panel" id="tab-news">
+        <div class="grid-2">
+          <div class="card">
+            <h3 id="newsFormTitle">إضافة خبر مع صورة</h3>
+            <form id="newsForm">
+              <input type="hidden" id="newsId" />
+              <div class="form-group"><label for="newsTitle">العنوان</label><input class="input" id="newsTitle" required /></div>
+              <div class="form-group"><label for="newsCat">التصنيف</label><input class="input" id="newsCat" value="مبادرة أهلية" required /></div>
+              <div class="form-group"><label for="newsDate">التاريخ</label><input class="input" type="date" id="newsDate" required /></div>
+              <div class="form-group"><label for="newsImgUrl">رابط صورة الخبر (اختياري)</label><input class="input" id="newsImgUrl" placeholder="https://..." /></div>
+              <div class="form-group"><label for="newsImgFile">أو رفع صورة من الهاتف</label><input class="input" type="file" id="newsImgFile" accept="image/*" /></div>
+              <img class="preview-box" id="newsPreview" alt="" />
+              <div class="form-group" style="margin-top:10px;"><label for="newsSummary">الملخص</label><textarea class="textarea" id="newsSummary" rows="3" required></textarea></div>
+              <div class="row-actions">
+                <button class="btn btn-primary" type="submit">حفظ الخبر</button>
+                <button class="btn btn-outline" type="button" id="newsClearImg">إزالة الصورة</button>
+                <button class="btn btn-outline" type="button" id="newsReset">إلغاء</button>
+              </div>
+            </form>
+          </div>
+          <div class="card"><h3>الأخبار المنشورة</h3><div id="newsList"></div></div>
+        </div>
+      </section>
+
+      <!-- المقالات والرموز -->
+      <section class="panel" id="tab-articles">
+        <div class="grid-2">
+          <div class="card">
+            <h3 id="artFormTitle">إضافة مقال / رمز / شخصية</h3>
+            <form id="articleForm">
+              <input type="hidden" id="artId" />
+              <div class="form-group"><label for="artTitle">العنوان أو الاسم</label><input class="input" id="artTitle" required /></div>
+              <div class="form-group">
+                <label for="artKind">النوع</label>
+                <select class="select" id="artKind">
+                  <option value="رمز ومعلم">رمز ومعلم</option>
+                  <option value="شخصية ميدانية">شخصية ميدانية</option>
+                  <option value="أرشيف وتاريخ">أرشيف وتاريخ</option>
+                </select>
+              </div>
+              <div class="form-group"><label for="artAuthor">المصدر</label><input class="input" id="artAuthor" value="أرشيف الميدان" /></div>
+              <div class="form-group"><label for="artDate">التاريخ</label><input class="input" type="date" id="artDate" required /></div>
+              <div class="form-group"><label for="artImgUrl">رابط صورة (اختياري)</label><input class="input" id="artImgUrl" placeholder="https://..." /></div>
+              <div class="form-group"><label for="artImgFile">أو رفع صورة من الهاتف</label><input class="input" type="file" id="artImgFile" accept="image/*" /></div>
+              <img class="preview-box" id="artPreview" alt="" />
+              <div class="form-group" style="margin-top:10px;"><label for="artExcerpt">مقتطف</label><input class="input" id="artExcerpt" /></div>
+              <div class="form-group"><label for="artBody">النص الكامل</label><textarea class="textarea" id="artBody" rows="4" required></textarea></div>
+              <div class="row-actions">
+                <button class="btn btn-primary" type="submit">حفظ</button>
+                <button class="btn btn-outline" type="button" id="artClearImg">إزالة الصورة</button>
+                <button class="btn btn-outline" type="button" id="artReset">إلغاء</button>
+              </div>
+            </form>
+          </div>
+          <div class="card"><h3>العناصر المحفوظة</h3><div id="articlesList"></div></div>
+        </div>
+      </section>
+
+      <!-- الفيديوهات -->
+      <section class="panel" id="tab-videos">
+        <div class="grid-2">
+          <div class="card">
+            <h3 id="vidFormTitle">إضافة فيديو يوتيوب</h3>
+            <form id="videoForm">
+              <input type="hidden" id="vidId" />
+              <div class="form-group"><label for="vidTitle">العنوان</label><input class="input" id="vidTitle" required /></div>
+              <div class="form-group"><label for="vidUrl">رابط يوتيوب</label><input class="input" type="url" id="vidUrl" required /></div>
+              <div class="form-group"><label for="vidNote">ملاحظة</label><input class="input" id="vidNote" /></div>
+              <div class="row-actions">
+                <button class="btn btn-primary" type="submit">حفظ الفيديو</button>
+                <button class="btn btn-outline" type="button" id="vidReset">إلغاء</button>
+              </div>
+            </form>
+          </div>
+          <div class="card"><h3>الفيديوهات</h3><div id="videosList"></div></div>
+        </div>
+      </section>
+
+      <!-- الدليل -->
+      <section class="panel" id="tab-directory">
+        <div class="grid-2">
+          <div class="card">
+            <h3 id="dirFormTitle">إضافة جهة أو خدمة للدليل</h3>
+            <form id="dirForm">
+              <input type="hidden" id="dirId" />
+              <div class="form-group"><label for="dirName">الاسم</label><input class="input" id="dirName" required /></div>
+              <div class="form-group">
+                <label for="dirCat">التصنيف</label>
+                <select class="select" id="dirCat">
+                  <option value="أطباء وصيدليات">أطباء وصيدليات</option>
+                  <option value="حرفيون">حرفيون</option>
+                  <option value="حلويات ومطاعم">حلويات ومطاعم</option>
+                  <option value="خدمات عامة">خدمات عامة</option>
+                </select>
+              </div>
+              <div class="form-group"><label for="dirArea">الحارة</label><input class="input" id="dirArea" required /></div>
+              <div class="form-group"><label for="dirPhone">الهاتف</label><input class="input" id="dirPhone" /></div>
+              <div class="form-group"><label for="dirNotes">ملاحظات</label><textarea class="textarea" id="dirNotes" rows="2"></textarea></div>
+              <div class="row-actions">
+                <button class="btn btn-primary" type="submit">حفظ الجهة</button>
+                <button class="btn btn-outline" type="button" id="dirReset">إلغاء</button>
+              </div>
+            </form>
+          </div>
+          <div class="card"><h3>الجهات والخدمات</h3><div id="directoryList"></div></div>
+        </div>
+      </section>
+
+      <!-- نشر ونسخ احتياطي -->
+      <section class="panel" id="tab-backup">
+        <div class="card">
+          <h2>النشر المجاني والنسخ الاحتياطي</h2>
+          <p class="meta" style="margin-bottom:12px;">
+            لرفع التعديلات على GitHub Pages أو Cloudflare Pages: صدّر <code>midan_backup.json</code> للاحتفاظ بنسختك، وضع <code>index.html</code> و<code>admin.html</code> في جذر المستودع.
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-gold" id="exportBtn" type="button">تصدير midan_backup.json</button>
+            <label class="btn btn-outline" style="cursor:pointer;">استيراد JSON <input type="file" id="importFile" accept=".json" style="display:none;" /></label>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const PASS = "admin123";
+    const AUTH_KEY = "midan_admin_auth";
+    const REV_KEY = "midan_rev";
+    const CHANNEL_NAME = "midan_sync_channel";
+    const KEYS = {
+      hero: "midan_hero",
+      news: "midan_news",
+      articles: "midan_articles",
+      videos: "midan_videos",
+      complaints: "midan_complaints",
+      complaintsConfig: "midan_complaints_config",
+      directory: "midan_directory"
+    };
+
+    const DEFAULTS = {
+      hero: {
+        badge: "رمز الحي • الميدان الدمشقي",
+        title: "أهلاً بكم في بوابة الميدان — عراقة الحارات وخدمة يومية لأهله",
+        subtitle: "نوثق تاريخ الميدان وحاراته، نتابع الأخبار والمبادرات، نجمع الخدمات في دليل سريع، ونوفر قناة سرية للشكاوى.",
+        caption: "جامع الحسن ومحيطه — غلاف قابل للتغيير من لوحة التحكم",
+        image: ""
+      },
+      complaintsConfig: {
+        open: true,
+        closedMessage: "استقبال الشكاوى مغلق مؤقتاً من الإدارة لتنظيم المعالجة وتخفيف الضغط. يمكنك تتبع تذكرتك السابقة."
+      }
+    };
+
+    const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
+    const draftImages = { hero: "", news: "", art: "" };
+
+    function escapeHtml(str = "") {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function readStore(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : structuredClone(fallback);
+      } catch {
+        return structuredClone(fallback);
+      }
+    }
+
+    function writeStore(key, data) {
+      try {
+        localStorage.setItem(key, JSON.stringify(data));
+        const rev = String(Date.now());
+        localStorage.setItem(REV_KEY, rev);
+        if (channel) channel.postMessage({ type: "updated", key, rev });
+        updateStorageMeter();
+        renderAll();
+        return true;
+      } catch (err) {
+        if (err && err.name === "QuotaExceededError") {
+          showToast("مساحة التخزين ممتلئة؛ استخدم رابط صورة أو احذف صوراً كبيرة");
+        } else {
+          showToast("تعذر حفظ البيانات");
+        }
+        return false;
+      }
+    }
+
+    function updateStorageMeter() {
+      let bytes = 0;
+      Object.values(KEYS).forEach((k) => {
+        const v = localStorage.getItem(k);
+        if (v) bytes += v.length * 2;
+      });
+      document.getElementById("storageMeter").textContent = `مزامنة فورية مع الموقع العام • التخزين: ${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    function compressImageFile(file, maxW = 900, quality = 0.68) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function setPreview(elId, src) {
+      const el = document.getElementById(elId);
+      if (src) { el.src = src; el.classList.add("show"); }
+      else { el.removeAttribute("src"); el.classList.remove("show"); }
+    }
+
+    function resolveImageValue(urlInputId, slot) {
+      const urlVal = document.getElementById(urlInputId).value.trim();
+      return urlVal || draftImages[slot] || "";
+    }
+
+    function bindImageInputs(urlId, fileId, clearId, previewId, slot, maxW) {
+      document.getElementById(urlId).addEventListener("input", (e) => {
+        const val = e.target.value.trim();
+        if (val) draftImages[slot] = val;
+        setPreview(previewId, val || draftImages[slot]);
+      });
+      document.getElementById(fileId).addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const compressed = await compressImageFile(file, maxW, 0.68);
+          draftImages[slot] = compressed;
+          document.getElementById(urlId).value = "";
+          setPreview(previewId, compressed);
+          showToast("تم ضغط الصورة");
+        } catch { showToast("تعذر قراءة الصورة"); }
+      });
+      document.getElementById(clearId).addEventListener("click", () => {
+        draftImages[slot] = "";
+        document.getElementById(urlId).value = "";
+        document.getElementById(fileId).value = "";
+        setPreview(previewId, "");
+      });
+    }
+
+    function checkAuth() {
+      const ok = sessionStorage.getItem(AUTH_KEY) === "1";
+      document.getElementById("loginScreen").style.display = ok ? "none" : "flex";
+      document.getElementById("appShell").classList.toggle("active", ok);
+      if (ok) { loadHeroForm(); loadComplaintsConfig(); updateStorageMeter(); renderAll(); }
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (document.getElementById("passInput").value === PASS) { sessionStorage.setItem(AUTH_KEY, "1"); checkAuth(); }
+      else showToast("كلمة المرور غير صحيحة");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem(AUTH_KEY); checkAuth(); });
+    document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + btn.dataset.tab));
+    }));
+
+    // قفل وفتح الشكاوى
+    function loadComplaintsConfig() {
+      const cfg = readStore(KEYS.complaintsConfig, DEFAULTS.complaintsConfig);
+      const badge = document.getElementById("complaintsStateBadge");
+      const btn = document.getElementById("toggleComplaintsBtn");
+      badge.textContent = cfg.open ? "مفتوح" : "مغلق";
+      badge.className = "badge " + (cfg.open ? "badge-open" : "badge-closed");
+      btn.textContent = cfg.open ? "قفل الشكاوى" : "فتح الشكاوى";
+      document.getElementById("closedMsgInput").value = cfg.closedMessage || DEFAULTS.complaintsConfig.closedMessage;
+    }
+
+    document.getElementById("toggleComplaintsBtn").addEventListener("click", () => {
+      const cfg = readStore(KEYS.complaintsConfig, DEFAULTS.complaintsConfig);
+      cfg.open = !cfg.open;
+      cfg.closedMessage = document.getElementById("closedMsgInput").value.trim() || DEFAULTS.complaintsConfig.closedMessage;
+      if (writeStore(KEYS.complaintsConfig, cfg)) {
+        loadComplaintsConfig();
+        showToast(cfg.open ? "تم فتح استقبال الشكاوى" : "تم قفل استقبال الشكاوى");
+      }
+    });
+
+    document.getElementById("complaintsConfigForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cfg = readStore(KEYS.complaintsConfig, DEFAULTS.complaintsConfig);
+      cfg.closedMessage = document.getElementById("closedMsgInput").value.trim() || DEFAULTS.complaintsConfig.closedMessage;
+      if (writeStore(KEYS.complaintsConfig, cfg)) showToast("تم حفظ إعداد القفل");
+    });
+
+    // الغلاف
+    function loadHeroForm() {
+      const h = readStore(KEYS.hero, DEFAULTS.hero);
+      document.getElementById("heroBadgeIn").value = h.badge || "";
+      document.getElementById("heroTitleIn").value = h.title || "";
+      document.getElementById("heroSubIn").value = h.subtitle || "";
+      document.getElementById("heroCapIn").value = h.caption || "";
+      draftImages.hero = h.image || "";
+      document.getElementById("heroImgUrl").value = (h.image || "").startsWith("http") ? h.image : "";
+      setPreview("heroPreview", h.image || "");
+      document.getElementById("heroImgSource").textContent = h.image ? (h.image.startsWith("data:") ? "صورة مضغوطة مرفوعة" : "رابط خارجي") : "الافتراضي المدمج";
+    }
+
+    document.getElementById("heroForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = {
+        badge: document.getElementById("heroBadgeIn").value.trim(),
+        title: document.getElementById("heroTitleIn").value.trim(),
+        subtitle: document.getElementById("heroSubIn").value.trim(),
+        caption: document.getElementById("heroCapIn").value.trim(),
+        image: resolveImageValue("heroImgUrl", "hero")
+      };
+      if (writeStore(KEYS.hero, data)) { loadHeroForm(); showToast("تم تحديث الغلاف"); }
+    });
+
+    // الأخبار
+    document.getElementById("newsForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const list = readStore(KEYS.news, []);
+      const id = document.getElementById("newsId").value || "n_" + Date.now();
+      const entry = { id, title: document.getElementById("newsTitle").value.trim(), category: document.getElementById("newsCat").value.trim(), date: document.getElementById("newsDate").value, image: resolveImageValue("newsImgUrl", "news"), summary: document.getElementById("newsSummary").value.trim() };
+      const idx = list.findIndex((x) => x.id === id);
+      if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+      if (writeStore(KEYS.news, list)) { resetNewsForm(); showToast("تم حفظ الخبر"); }
+    });
+    function resetNewsForm() { document.getElementById("newsForm").reset(); document.getElementById("newsId").value = ""; document.getElementById("newsDate").value = new Date().toISOString().slice(0, 10); draftImages.news = ""; setPreview("newsPreview", ""); document.getElementById("newsFormTitle").textContent = "إضافة خبر مع صورة"; }
+    document.getElementById("newsReset").addEventListener("click", resetNewsForm);
+    window.editNews = (id) => { const item = readStore(KEYS.news, []).find((x) => x.id === id); if (!item) return; document.getElementById("newsId").value = item.id; document.getElementById("newsTitle").value = item.title; document.getElementById("newsCat").value = item.category; document.getElementById("newsDate").value = item.date; document.getElementById("newsSummary").value = item.summary; draftImages.news = item.image || ""; document.getElementById("newsImgUrl").value = (item.image || "").startsWith("http") ? item.image : ""; setPreview("newsPreview", item.image || ""); document.getElementById("newsFormTitle").textContent = "تعديل خبر"; };
+    window.deleteNews = (id) => writeStore(KEYS.news, readStore(KEYS.news, []).filter((x) => x.id !== id));
+
+    // المقالات
+    document.getElementById("articleForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const list = readStore(KEYS.articles, []);
+      const id = document.getElementById("artId").value || "a_" + Date.now();
+      const entry = { id, title: document.getElementById("artTitle").value.trim(), kind: document.getElementById("artKind").value, author: document.getElementById("artAuthor").value.trim(), date: document.getElementById("artDate").value, image: resolveImageValue("artImgUrl", "art"), excerpt: document.getElementById("artExcerpt").value.trim(), body: document.getElementById("artBody").value.trim() };
+      const idx = list.findIndex((x) => x.id === id);
+      if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+      if (writeStore(KEYS.articles, list)) { resetArtForm(); showToast("تم حفظ المقال"); }
+    });
+    function resetArtForm() { document.getElementById("articleForm").reset(); document.getElementById("artId").value = ""; document.getElementById("artDate").value = new Date().toISOString().slice(0, 10); draftImages.art = ""; setPreview("artPreview", ""); document.getElementById("artFormTitle").textContent = "إضافة مقال / رمز / شخصية"; }
+    document.getElementById("artReset").addEventListener("click", resetArtForm);
+    window.editArticle = (id) => { const item = readStore(KEYS.articles, []).find((x) => x.id === id); if (!item) return; document.getElementById("artId").value = item.id; document.getElementById("artTitle").value = item.title; document.getElementById("artKind").value = item.kind || "رمز ومعلم"; document.getElementById("artAuthor").value = item.author || ""; document.getElementById("artDate").value = item.date || ""; document.getElementById("artExcerpt").value = item.excerpt || ""; document.getElementById("artBody").value = item.body || ""; draftImages.art = item.image || ""; document.getElementById("artImgUrl").value = (item.image || "").startsWith("http") ? item.image : ""; setPreview("artPreview", item.image || ""); document.getElementById("artFormTitle").textContent = "تعديل عنصر"; };
+    window.deleteArticle = (id) => writeStore(KEYS.articles, readStore(KEYS.articles, []).filter((x) => x.id !== id));
+
+    // الفيديوهات (إضافة + تعديل + حذف)
+    document.getElementById("videoForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const list = readStore(KEYS.videos, []);
+      const id = document.getElementById("vidId").value || "v_" + Date.now();
+      const entry = { id, title: document.getElementById("vidTitle").value.trim(), url: document.getElementById("vidUrl").value.trim(), note: document.getElementById("vidNote").value.trim() };
+      const idx = list.findIndex((x) => x.id === id);
+      if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+      if (writeStore(KEYS.videos, list)) { resetVidForm(); showToast("تم حفظ الفيديو"); }
+    });
+    function resetVidForm() { document.getElementById("videoForm").reset(); document.getElementById("vidId").value = ""; document.getElementById("vidFormTitle").textContent = "إضافة فيديو يوتيوب"; }
+    document.getElementById("vidReset").addEventListener("click", resetVidForm);
+    window.editVideo = (id) => { const item = readStore(KEYS.videos, []).find((x) => x.id === id); if (!item) return; document.getElementById("vidId").value = item.id; document.getElementById("vidTitle").value = item.title; document.getElementById("vidUrl").value = item.url; document.getElementById("vidNote").value = item.note || ""; document.getElementById("vidFormTitle").textContent = "تعديل فيديو"; };
+    window.deleteVideo = (id) => writeStore(KEYS.videos, readStore(KEYS.videos, []).filter((x) => x.id !== id));
+
+    // الدليل والخدمات (إضافة + تعديل + حذف)
+    document.getElementById("dirForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const list = readStore(KEYS.directory, []);
+      const id = document.getElementById("dirId").value || "d_" + Date.now();
+      const entry = { id, name: document.getElementById("dirName").value.trim(), category: document.getElementById("dirCat").value, area: document.getElementById("dirArea").value.trim(), phone: document.getElementById("dirPhone").value.trim(), notes: document.getElementById("dirNotes").value.trim() };
+      const idx = list.findIndex((x) => x.id === id);
+      if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+      if (writeStore(KEYS.directory, list)) { resetDirForm(); showToast("تم حفظ الجهة"); }
+    });
+    function resetDirForm() { document.getElementById("dirForm").reset(); document.getElementById("dirId").value = ""; document.getElementById("dirFormTitle").textContent = "إضافة جهة أو خدمة للدليل"; }
+    document.getElementById("dirReset").addEventListener("click", resetDirForm);
+    window.editDir = (id) => { const item = readStore(KEYS.directory, []).find((x) => x.id === id); if (!item) return; document.getElementById("dirId").value = item.id; document.getElementById("dirName").value = item.name; document.getElementById("dirCat").value = item.category; document.getElementById("dirArea").value = item.area; document.getElementById("dirPhone").value = item.phone || ""; document.getElementById("dirNotes").value = item.notes || ""; document.getElementById("dirFormTitle").textContent = "تعديل جهة"; };
+    window.deleteDir = (id) => writeStore(KEYS.directory, readStore(KEYS.directory, []).filter((x) => x.id !== id));
+
+    // الشكاوى
+    window.saveComplaint = (ticket, idx) => { const list = readStore(KEYS.complaints, []); const item = list.find((c) => c.ticket === ticket); if (!item) return; item.status = document.getElementById("st-" + idx).value; item.reply = document.getElementById("rep-" + idx).value.trim(); writeStore(KEYS.complaints, list); showToast("تم تحديث الشكوى"); };
+    window.deleteComplaint = (ticket) => writeStore(KEYS.complaints, readStore(KEYS.complaints, []).filter((c) => c.ticket !== ticket));
+
+    // نسخ احتياطي
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const payload = {
+        hero: readStore(KEYS.hero, DEFAULTS.hero),
+        complaintsConfig: readStore(KEYS.complaintsConfig, DEFAULTS.complaintsConfig),
+        news: readStore(KEYS.news, []),
+        articles: readStore(KEYS.articles, []),
+        videos: readStore(KEYS.videos, []),
+        directory: readStore(KEYS.directory, []),
+        complaints: readStore(KEYS.complaints, [])
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "midan_backup.json"; a.click();
+    });
+
+    document.getElementById("importFile").addEventListener("change", (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result);
+          if (d.hero) localStorage.setItem(KEYS.hero, JSON.stringify(d.hero));
+          if (d.complaintsConfig) localStorage.setItem(KEYS.complaintsConfig, JSON.stringify(d.complaintsConfig));
+          if (Array.isArray(d.news)) localStorage.setItem(KEYS.news, JSON.stringify(d.news));
+          if (Array.isArray(d.articles)) localStorage.setItem(KEYS.articles, JSON.stringify(d.articles));
+          if (Array.isArray(d.videos)) localStorage.setItem(KEYS.videos, JSON.stringify(d.videos));
+          if (Array.isArray(d.directory)) localStorage.setItem(KEYS.directory, JSON.stringify(d.directory));
+          if (Array.isArray(d.complaints)) localStorage.setItem(KEYS.complaints, JSON.stringify(d.complaints));
+          localStorage.setItem(REV_KEY, String(Date.now()));
+          if (channel) channel.postMessage({ type: "updated", key: "all", rev: localStorage.getItem(REV_KEY) });
+          loadHeroForm(); loadComplaintsConfig(); updateStorageMeter(); renderAll(); showToast("تم الاستيراد");
+        } catch { showToast("ملف غير صالح"); }
+      };
+      r.readAsText(file);
+    });
+
+    function renderAll() {
+      const complaints = readStore(KEYS.complaints, []);
+      const news = readStore(KEYS.news, []);
+      const articles = readStore(KEYS.articles, []);
+      const videos = readStore(KEYS.videos, []);
+      const directory = readStore(KEYS.directory, []);
+
+      document.getElementById("complaintsList").innerHTML = complaints.map((c, idx) => `
+        <div class="item-row">
+          <div class="item-top"><strong>${escapeHtml(c.ticket)} — ${escapeHtml(c.type)}</strong><span class="badge">${escapeHtml(c.status)}</span></div>
+          <div class="meta">${escapeHtml(c.area)}</div>
+          <p style="margin:6px 0;">${escapeHtml(c.desc)}</p>
+          <div class="form-group"><select class="select" id="st-${idx}"><option ${c.status === "تم الاستلام" ? "selected" : ""}>تم الاستلام</option><option ${c.status === "قيد المعالجة" ? "selected" : ""}>قيد المعالجة</option><option ${c.status === "تم الحل" ? "selected" : ""}>تم الحل</option></select></div>
+          <div class="form-group"><input class="input" id="rep-${idx}" value="${escapeHtml(c.reply || "")}" placeholder="الرد الرسمي" /></div>
+          <div class="row-actions"><button class="btn btn-primary" onclick="saveComplaint('${escapeHtml(c.ticket)}', ${idx})">حفظ</button><button class="btn btn-danger" onclick="deleteComplaint('${escapeHtml(c.ticket)}')">حذف</button></div>
+        </div>
+      `).join("") || `<p class="meta">لا توجد شكاوى.</p>`;
+
+      document.getElementById("newsList").innerHTML = news.map((n) => `
+        <div class="item-row">
+          <div class="item-top"><div style="display:flex; align-items:center; gap:10px;">${n.image ? `<img class="row-thumb" src="${escapeHtml(n.image)}" alt="" />` : ""}<strong>${escapeHtml(n.title)}</strong></div><span class="badge">${escapeHtml(n.category)}</span></div>
+          <div class="row-actions"><button class="btn btn-outline" onclick="editNews('${escapeHtml(n.id)}')">تعديل</button><button class="btn btn-danger" onclick="deleteNews('${escapeHtml(n.id)}')">حذف</button></div>
+        </div>
+      `).join("") || `<p class="meta">لا توجد أخبار.</p>`;
+
+      document.getElementById("articlesList").innerHTML = articles.map((a) => `
+        <div class="item-row">
+          <div class="item-top"><div style="display:flex; align-items:center; gap:10px;">${a.image ? `<img class="row-thumb" src="${escapeHtml(a.image)}" alt="" />` : ""}<strong>${escapeHtml(a.title)}</strong></div><span class="badge">${escapeHtml(a.kind || "مقال")}</span></div>
+          <div class="row-actions"><button class="btn btn-outline" onclick="editArticle('${escapeHtml(a.id)}')">تعديل</button><button class="btn btn-danger" onclick="deleteArticle('${escapeHtml(a.id)}')">حذف</button></div>
+        </div>
+      `).join("") || `<p class="meta">لا توجد عناصر.</p>`;
+
+      document.getElementById("videosList").innerHTML = videos.map((v) => `
+        <div class="item-row"><strong>${escapeHtml(v.title)}</strong><div class="row-actions"><button class="btn btn-outline" onclick="editVideo('${escapeHtml(v.id)}')">تعديل</button><button class="btn btn-danger" onclick="deleteVideo('${escapeHtml(v.id)}')">حذف</button></div></div>
+      `).join("") || `<p class="meta">لا توجد فيديوهات.</p>`;
+
+      document.getElementById("directoryList").innerHTML = directory.map((d) => `
+        <div class="item-row"><strong>${escapeHtml(d.name)}</strong><div class="meta">${escapeHtml(d.area)} • ${escapeHtml(d.category)}</div><div class="row-actions"><button class="btn btn-outline" onclick="editDir('${escapeHtml(d.id)}')">تعديل</button><button class="btn btn-danger" onclick="deleteDir('${escapeHtml(d.id)}')">حذف</button></div></div>
+      `).join("") || `<p class="meta">لا توجد جهات.</p>`;
+    }
+
+    bindImageInputs("heroImgUrl", "heroImgFile", "heroClearImg", "heroPreview", "hero", 1000);
+    bindImageInputs("newsImgUrl", "newsImgFile", "newsClearImg", "newsPreview", "news", 720);
+    bindImageInputs("artImgUrl", "artImgFile", "artClearImg", "artPreview", "art", 720);
+    resetNewsForm(); resetArtForm(); resetVidForm(); resetDirForm();
+    checkAuth();
+  </script>
+</body>
+</html>
