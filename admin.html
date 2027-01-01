@@ -138,7 +138,10 @@
         </div>
 
         <div class="card">
-          <h2>صندوق الشكاوى السري</h2>
+          <div class="item-top">
+            <h2>صندوق الشكاوى السري (Firebase)</h2>
+            <button class="btn btn-outline" type="button" id="refreshComplaintsBtn">تحديث الصندوق</button>
+          </div>
           <div id="complaintsList"></div>
         </div>
       </section>
@@ -296,6 +299,7 @@
     const AUTH_KEY = "midan_admin_auth";
     const REV_KEY = "midan_rev";
     const CHANNEL_NAME = "midan_sync_channel";
+    const DB_URL = "https://my-accunt-a3a7c-default-rtdb.firebaseio.com";
     const KEYS = {
       hero: "midan_hero",
       news: "midan_news",
@@ -322,6 +326,7 @@
 
     const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
     const draftImages = { hero: "", news: "", art: "" };
+    let remoteComplaints = [];
 
     function escapeHtml(str = "") {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -336,12 +341,8 @@
     }
 
     function readStore(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(fallback));
-      } catch {
-        return JSON.parse(JSON.stringify(fallback));
-      }
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(fallback)); }
+      catch { return JSON.parse(JSON.stringify(fallback)); }
     }
 
     function writeStore(key, data) {
@@ -354,21 +355,15 @@
         renderAll();
         return true;
       } catch (err) {
-        if (err && err.name === "QuotaExceededError") {
-          showToast("مساحة التخزين ممتلئة؛ استخدم رابط صورة أو احذف صوراً كبيرة");
-        } else {
-          showToast("تعذر حفظ البيانات");
-        }
+        if (err && err.name === "QuotaExceededError") showToast("مساحة التخزين ممتلئة؛ استخدم رابط صورة أو احذف صوراً كبيرة");
+        else showToast("تعذر حفظ البيانات");
         return false;
       }
     }
 
     function updateStorageMeter() {
       let bytes = 0;
-      Object.values(KEYS).forEach((k) => {
-        const v = localStorage.getItem(k);
-        if (v) bytes += v.length * 2;
-      });
+      Object.values(KEYS).forEach((k) => { const v = localStorage.getItem(k); if (v) bytes += v.length * 2; });
       document.getElementById("storageMeter").textContent = `مزامنة فورية مع الموقع العام • التخزين: ${(bytes / 1024).toFixed(1)} KB`;
     }
 
@@ -398,12 +393,10 @@
       if (src) { el.src = src; el.classList.add("show"); }
       else { el.removeAttribute("src"); el.classList.remove("show"); }
     }
-
     function resolveImageValue(urlInputId, slot) {
       const urlVal = document.getElementById(urlInputId).value.trim();
       return urlVal || draftImages[slot] || "";
     }
-
     function bindImageInputs(urlId, fileId, clearId, previewId, slot, maxW) {
       document.getElementById(urlId).addEventListener("input", (e) => {
         const val = e.target.value.trim();
@@ -411,8 +404,7 @@
         setPreview(previewId, val || draftImages[slot]);
       });
       document.getElementById(fileId).addEventListener("change", async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
+        const file = e.target.files[0]; if (!file) return;
         try {
           const compressed = await compressImageFile(file, maxW, 0.68);
           draftImages[slot] = compressed;
@@ -433,17 +425,30 @@
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
+      a.href = url; a.download = filename; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function fetchComplaintsFromFirebase() {
+      try {
+        const res = await fetch(`${DB_URL}/complaints.json`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        remoteComplaints = data && typeof data === "object"
+          ? Object.values(data).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+          : [];
+        renderAll();
+      } catch {
+        remoteComplaints = readStore(KEYS.complaints, []);
+        renderAll();
+      }
     }
 
     function checkAuth() {
       const ok = sessionStorage.getItem(AUTH_KEY) === "1";
       document.getElementById("loginScreen").style.display = ok ? "none" : "flex";
       document.getElementById("appShell").classList.toggle("active", ok);
-      if (ok) { loadHeroForm(); loadComplaintsConfig(); updateStorageMeter(); renderAll(); }
+      if (ok) { loadHeroForm(); loadComplaintsConfig(); updateStorageMeter(); renderAll(); fetchComplaintsFromFirebase(); }
     }
 
     document.getElementById("loginForm").addEventListener("submit", (e) => {
@@ -451,8 +456,9 @@
       if (document.getElementById("passInput").value === PASS) { sessionStorage.setItem(AUTH_KEY, "1"); checkAuth(); }
       else showToast("كلمة المرور غير صحيحة");
     });
-
     document.getElementById("logoutBtn").addEventListener("click", () => { sessionStorage.removeItem(AUTH_KEY); checkAuth(); });
+    document.getElementById("refreshComplaintsBtn").addEventListener("click", () => { fetchComplaintsFromFirebase(); showToast("تم تحديث الصندوق"); });
+
     document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
       document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + btn.dataset.tab));
@@ -472,10 +478,7 @@
       const cfg = readStore(KEYS.complaintsConfig, DEFAULTS.complaintsConfig);
       cfg.open = !cfg.open;
       cfg.closedMessage = document.getElementById("closedMsgInput").value.trim() || DEFAULTS.complaintsConfig.closedMessage;
-      if (writeStore(KEYS.complaintsConfig, cfg)) {
-        loadComplaintsConfig();
-        showToast(cfg.open ? "تم فتح استقبال الشكاوى" : "تم قفل استقبال الشكاوى");
-      }
+      if (writeStore(KEYS.complaintsConfig, cfg)) { loadComplaintsConfig(); showToast(cfg.open ? "تم فتح استقبال الشكاوى" : "تم قفل استقبال الشكاوى"); }
     });
 
     document.getElementById("complaintsConfigForm").addEventListener("submit", (e) => {
@@ -499,13 +502,7 @@
 
     document.getElementById("heroForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const data = {
-        badge: document.getElementById("heroBadgeIn").value.trim(),
-        title: document.getElementById("heroTitleIn").value.trim(),
-        subtitle: document.getElementById("heroSubIn").value.trim(),
-        caption: document.getElementById("heroCapIn").value.trim(),
-        image: resolveImageValue("heroImgUrl", "hero")
-      };
+      const data = { badge: document.getElementById("heroBadgeIn").value.trim(), title: document.getElementById("heroTitleIn").value.trim(), subtitle: document.getElementById("heroSubIn").value.trim(), caption: document.getElementById("heroCapIn").value.trim(), image: resolveImageValue("heroImgUrl", "hero") };
       if (writeStore(KEYS.hero, data)) { loadHeroForm(); showToast("تم تحديث الغلاف"); }
     });
 
@@ -565,8 +562,34 @@
     window.editDir = (id) => { const item = readStore(KEYS.directory, []).find((x) => x.id === id); if (!item) return; document.getElementById("dirId").value = item.id; document.getElementById("dirName").value = item.name; document.getElementById("dirCat").value = item.category; document.getElementById("dirArea").value = item.area; document.getElementById("dirPhone").value = item.phone || ""; document.getElementById("dirNotes").value = item.notes || ""; document.getElementById("dirFormTitle").textContent = "تعديل جهة"; };
     window.deleteDir = (id) => writeStore(KEYS.directory, readStore(KEYS.directory, []).filter((x) => x.id !== id));
 
-    window.saveComplaint = (ticket, idx) => { const list = readStore(KEYS.complaints, []); const item = list.find((c) => c.ticket === ticket); if (!item) return; item.status = document.getElementById("st-" + idx).value; item.reply = document.getElementById("rep-" + idx).value.trim(); writeStore(KEYS.complaints, list); showToast("تم تحديث الشكوى"); };
-    window.deleteComplaint = (ticket) => writeStore(KEYS.complaints, readStore(KEYS.complaints, []).filter((c) => c.ticket !== ticket));
+    window.saveComplaint = async (ticket, idx) => {
+      const status = document.getElementById("st-" + idx).value;
+      const reply = document.getElementById("rep-" + idx).value.trim();
+      const updatedAt = new Date().toISOString().slice(0, 10);
+      try {
+        const res = await fetch(`${DB_URL}/complaints/${encodeURIComponent(ticket)}.json`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status, reply, updatedAt })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        showToast("تم حفظ الرد في Firebase");
+        await fetchComplaintsFromFirebase();
+      } catch {
+        showToast("تعذر تحديث الشكوى في Firebase");
+      }
+    };
+
+    window.deleteComplaint = async (ticket) => {
+      try {
+        const res = await fetch(`${DB_URL}/complaints/${encodeURIComponent(ticket)}.json`, { method: "DELETE" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        showToast("تم حذف الشكوى من Firebase");
+        await fetchComplaintsFromFirebase();
+      } catch {
+        showToast("تعذر حذف الشكوى");
+      }
+    };
 
     document.getElementById("exportPublishBtn").addEventListener("click", () => {
       downloadJson("data.json", {
@@ -588,7 +611,7 @@
         articles: readStore(KEYS.articles, []),
         videos: readStore(KEYS.videos, []),
         directory: readStore(KEYS.directory, []),
-        complaints: readStore(KEYS.complaints, [])
+        complaints: remoteComplaints.length ? remoteComplaints : readStore(KEYS.complaints, [])
       });
       showToast("تم تصدير النسخة الكاملة");
     });
@@ -615,7 +638,7 @@
     });
 
     function renderAll() {
-      const complaints = readStore(KEYS.complaints, []);
+      const complaints = remoteComplaints.length ? remoteComplaints : readStore(KEYS.complaints, []);
       const news = readStore(KEYS.news, []);
       const articles = readStore(KEYS.articles, []);
       const videos = readStore(KEYS.videos, []);
@@ -624,7 +647,7 @@
       document.getElementById("complaintsList").innerHTML = complaints.map((c, idx) => `
         <div class="item-row">
           <div class="item-top"><strong>${escapeHtml(c.ticket)} — ${escapeHtml(c.type)}</strong><span class="badge">${escapeHtml(c.status)}</span></div>
-          <div class="meta">${escapeHtml(c.area)}</div>
+          <div class="meta">${escapeHtml(c.area)}${c.phone ? ` • هاتف: ${escapeHtml(c.phone)}` : ""}</div>
           <p style="margin:6px 0;">${escapeHtml(c.desc)}</p>
           <div class="form-group"><select class="select" id="st-${idx}"><option ${c.status === "تم الاستلام" ? "selected" : ""}>تم الاستلام</option><option ${c.status === "قيد المعالجة" ? "selected" : ""}>قيد المعالجة</option><option ${c.status === "تم الحل" ? "selected" : ""}>تم الحل</option></select></div>
           <div class="form-group"><input class="input" id="rep-${idx}" value="${escapeHtml(c.reply || "")}" placeholder="الرد الرسمي" /></div>

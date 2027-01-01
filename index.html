@@ -208,7 +208,7 @@
                 <div class="form-group"><label for="compArea">الحارة أو الموقع الدقيق</label><input class="input" type="text" id="compArea" required /></div>
                 <div class="form-group"><label for="compPhone">رقم للتواصل السري (اختياري)</label><input class="input" type="tel" id="compPhone" /></div>
                 <div class="form-group"><label for="compDesc">وصف المشكلة</label><textarea class="textarea" id="compDesc" rows="4" required></textarea></div>
-                <button class="cta-btn" type="submit">إرسال الشكوى بسرية</button>
+                <button class="cta-btn" type="submit" id="compSubmitBtn">إرسال الشكوى بسرية</button>
               </form>
             </div>
             <div class="ticket-banner" id="ticketBanner"><strong>تم استلام شكواك بنجاح.</strong><p>رقم التتبع: <strong id="issuedTicket"></strong></p></div>
@@ -248,6 +248,7 @@
   </footer>
 
   <script>
+    const DB_URL = "https://my-accunt-a3a7c-default-rtdb.firebaseio.com";
     const REV_KEY = "midan_rev";
     const CHANNEL_NAME = "midan_sync_channel";
     const KEYS = {
@@ -289,38 +290,38 @@
       articles: [{ id: "a1", title: "جامع الحسن ومحيطه: علامة بارزة في الميدان", kind: "رمز ومعلم", author: "أرشيف الحي", date: "2026-12-25", image: "", excerpt: "حضور معماري واجتماعي يشكّل نقطة التقاء يومية لأهالي المنطقة.", body: "يُعد جامع الحسن ومحيطه من المعالم البارزة التي يستدل بها السكان والزوار في الميدان." }],
       videos: [{ id: "v1", title: "جولة في حارات الميدان القديمة", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", note: "مثال توضيحي" }],
       directory: [{ id: "d1", name: "صيدلية الميدان المناوبة", category: "أطباء وصيدليات", area: "محيط جامع الحسن", phone: "0110000001", notes: "مناوبة مسائية" }],
-      complaints: [{ ticket: "MID-1042", type: "إنارة وطرقات", area: "محيط جامع الحسن", desc: "عطل في عمود إنارة.", status: "قيد المعالجة", reply: "تم إدراج البلاغ ضمن كشف الصيانة.", updatedAt: "2026-12-30" }]
+      complaints: []
     };
 
     let remoteData = null;
     let lastRev = localStorage.getItem(REV_KEY) || "";
     const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-    function cloneDefault(fallback) {
-      return JSON.parse(JSON.stringify(fallback));
-    }
-
+    function cloneDefault(fallback) { return JSON.parse(JSON.stringify(fallback)); }
     function readLocal(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : cloneDefault(fallback);
-      } catch {
-        return cloneDefault(fallback);
-      }
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : cloneDefault(fallback); }
+      catch { return cloneDefault(fallback); }
+    }
+    function getPublicValue(key, fallback) {
+      if (remoteData && remoteData[key] !== undefined && remoteData[key] !== null) return remoteData[key];
+      return readLocal(key, fallback);
     }
 
-    function getPublicValue(key, fallback) {
-      if (remoteData && remoteData[key] !== undefined && remoteData[key] !== null) {
-        return remoteData[key];
+    async function dbRequest(path, method = "GET", body = null) {
+      const opts = { method, cache: "no-store" };
+      if (body !== null) {
+        opts.headers = { "Content-Type": "application/json" };
+        opts.body = JSON.stringify(body);
       }
-      return readLocal(key, fallback);
+      const res = await fetch(`${DB_URL}/${path}.json`, opts);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
     }
 
     async function loadRemoteData() {
       const note = document.getElementById("dataSourceNote");
       try {
-        const url = "./data.json?v=" + Date.now();
-        const res = await fetch(url, { cache: "no-store" });
+        const res = await fetch("./data.json?v=" + Date.now(), { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const json = await res.json();
         if (json && typeof json === "object") {
@@ -331,13 +332,13 @@
           if (Array.isArray(json.videos)) localStorage.setItem(KEYS.videos, JSON.stringify(json.videos));
           if (Array.isArray(json.directory)) localStorage.setItem(KEYS.directory, JSON.stringify(json.directory));
           if (json.complaintsConfig) localStorage.setItem(KEYS.complaintsConfig, JSON.stringify(json.complaintsConfig));
-          note.textContent = "مصدر المحتوى: data.json المحدّث";
+          note.textContent = "مصدر المحتوى: data.json المحدّث • الشكاوى: Firebase";
           renderAll();
           return;
         }
       } catch {
         remoteData = null;
-        note.textContent = "مصدر المحتوى: localStorage الاحتياطي (تعذر قراءة data.json)";
+        note.textContent = "مصدر المحتوى: localStorage الاحتياطي • الشكاوى: Firebase";
         renderAll();
       }
     }
@@ -345,19 +346,16 @@
     function escapeHtml(str = "") {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
-
     function safeImageSrc(src = "") {
       const s = String(src || "").trim();
       if (!s) return "";
       if (s.startsWith("https://") || s.startsWith("http://") || s.startsWith("data:image/")) return s;
       return "";
     }
-
     function getYouTubeId(url = "") {
       const m = url.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{6,})/);
       return m ? m[1] : "";
     }
-
     function switchSection(sectionId) {
       document.querySelectorAll("section.page-section").forEach((sec) => sec.classList.toggle("active", sec.id === "sec-" + sectionId));
       document.querySelectorAll("[data-section]").forEach((el) => {
@@ -456,37 +454,78 @@
     document.getElementById("dirSearch").addEventListener("input", renderDirectory);
     document.getElementById("dirCategory").addEventListener("change", renderDirectory);
 
-    document.getElementById("complaintForm").addEventListener("submit", (e) => {
+    document.getElementById("complaintForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const cfg = getPublicValue(KEYS.complaintsConfig, DEFAULTS.complaintsConfig);
       if (cfg.open === false) { renderComplaintGate(); return; }
-      const complaints = readLocal(KEYS.complaints, DEFAULTS.complaints);
+
+      const btn = document.getElementById("compSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري الإرسال...";
+
       const ticket = "MID-" + Math.floor(1000 + Math.random() * 9000);
-      complaints.unshift({ ticket, type: document.getElementById("compType").value, area: document.getElementById("compArea").value.trim(), phone: document.getElementById("compPhone").value.trim(), desc: document.getElementById("compDesc").value.trim(), status: "تم الاستلام", reply: "بانتظار مراجعة المشرف.", updatedAt: new Date().toISOString().slice(0, 10) });
-      localStorage.setItem(KEYS.complaints, JSON.stringify(complaints));
-      localStorage.setItem(REV_KEY, String(Date.now()));
-      if (channel) channel.postMessage({ type: "updated", key: KEYS.complaints, rev: localStorage.getItem(REV_KEY) });
+      const now = new Date().toISOString().slice(0, 10);
+      const payload = {
+        ticket,
+        type: document.getElementById("compType").value,
+        area: document.getElementById("compArea").value.trim(),
+        phone: document.getElementById("compPhone").value.trim(),
+        desc: document.getElementById("compDesc").value.trim(),
+        status: "تم الاستلام",
+        reply: "بانتظار مراجعة المشرف.",
+        createdAt: now,
+        updatedAt: now
+      };
+
+      try {
+        await dbRequest(`complaints/${ticket}`, "PUT", payload);
+      } catch {
+        const complaints = readLocal(KEYS.complaints, DEFAULTS.complaints);
+        complaints.unshift(payload);
+        localStorage.setItem(KEYS.complaints, JSON.stringify(complaints));
+      }
+
       document.getElementById("issuedTicket").textContent = ticket;
       document.getElementById("ticketBanner").classList.add("show");
       document.getElementById("trackInput").value = ticket;
       e.target.reset();
+      btn.disabled = false;
+      btn.textContent = "إرسال الشكوى بسرية";
     });
 
-    document.getElementById("trackForm").addEventListener("submit", (e) => {
+    document.getElementById("trackForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const code = document.getElementById("trackInput").value.trim().toUpperCase();
-      const found = readLocal(KEYS.complaints, DEFAULTS.complaints).find((c) => String(c.ticket || "").toUpperCase() === code);
       const box = document.getElementById("trackResult");
-      if (!found) { box.innerHTML = `<div class="status-result">لم يتم العثور على شكوى برقم <strong>${escapeHtml(code)}</strong>.</div>`; return; }
-      box.innerHTML = `<div class="status-result"><span class="status-badge">${escapeHtml(found.status || "تم الاستلام")}</span><div><strong>التذكرة:</strong> ${escapeHtml(found.ticket)}</div><div><strong>النوع والحارة:</strong> ${escapeHtml(found.type)} — ${escapeHtml(found.area)}</div><div style="margin-top:6px;"><strong>رد الإدارة:</strong> ${escapeHtml(found.reply || "لا يوجد رد بعد.")}</div></div>`;
+      box.innerHTML = `<div class="status-result">جاري الاستعلام...</div>`;
+      let found = null;
+
+      try {
+        found = await dbRequest(`complaints/${encodeURIComponent(code)}`);
+      } catch {
+        found = readLocal(KEYS.complaints, DEFAULTS.complaints).find(
+          (c) => String(c.ticket || "").toUpperCase() === code
+        );
+      }
+
+      if (!found) {
+        box.innerHTML = `<div class="status-result">لم يتم العثور على شكوى برقم <strong>${escapeHtml(code)}</strong>.</div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="status-result">
+          <span class="status-badge">${escapeHtml(found.status || "تم الاستلام")}</span>
+          <div><strong>التذكرة:</strong> ${escapeHtml(found.ticket || code)}</div>
+          <div><strong>النوع والحارة:</strong> ${escapeHtml(found.type || "")} — ${escapeHtml(found.area || "")}</div>
+          <div style="margin-top:6px;"><strong>رد الإدارة:</strong> ${escapeHtml(found.reply || "لا يوجد رد بعد.")}</div>
+        </div>
+      `;
     });
 
     function syncIfChanged() {
       const current = localStorage.getItem(REV_KEY) || "";
-      if (current && current !== lastRev) {
-        remoteData = null;
-        renderAll();
-      }
+      if (current && current !== lastRev) { remoteData = null; renderAll(); }
     }
     if (channel) channel.addEventListener("message", () => { remoteData = null; renderAll(); });
     window.addEventListener("storage", (e) => { if (e.key === REV_KEY || Object.values(KEYS).includes(e.key)) { remoteData = null; renderAll(); } });
