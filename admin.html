@@ -115,7 +115,6 @@
         <button class="tab-btn" data-tab="backup">نشر ونسخ احتياطي</button>
       </div>
 
-      <!-- الشكاوى وقفلها -->
       <section class="panel active" id="tab-complaints">
         <div class="card">
           <div class="item-top">
@@ -144,7 +143,6 @@
         </div>
       </section>
 
-      <!-- الغلاف -->
       <section class="panel" id="tab-hero">
         <div class="grid-2">
           <div class="card">
@@ -170,7 +168,6 @@
         </div>
       </section>
 
-      <!-- الأخبار -->
       <section class="panel" id="tab-news">
         <div class="grid-2">
           <div class="card">
@@ -195,7 +192,6 @@
         </div>
       </section>
 
-      <!-- المقالات والرموز -->
       <section class="panel" id="tab-articles">
         <div class="grid-2">
           <div class="card">
@@ -229,7 +225,6 @@
         </div>
       </section>
 
-      <!-- الفيديوهات -->
       <section class="panel" id="tab-videos">
         <div class="grid-2">
           <div class="card">
@@ -249,7 +244,6 @@
         </div>
       </section>
 
-      <!-- الدليل -->
       <section class="panel" id="tab-directory">
         <div class="grid-2">
           <div class="card">
@@ -279,15 +273,15 @@
         </div>
       </section>
 
-      <!-- نشر ونسخ احتياطي -->
       <section class="panel" id="tab-backup">
         <div class="card">
           <h2>النشر المجاني والنسخ الاحتياطي</h2>
           <p class="meta" style="margin-bottom:12px;">
-            لرفع التعديلات على GitHub Pages أو Cloudflare Pages: صدّر <code>midan_backup.json</code> للاحتفاظ بنسختك، وضع <code>index.html</code> و<code>admin.html</code> في جذر المستودع.
+            ارفع <code>data.json</code> للنشر العام (بدون شكاوى السكان)، واحتفظ بـ <code>midan_backup.json</code> كنسخة كاملة.
           </p>
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button class="btn btn-gold" id="exportBtn" type="button">تصدير midan_backup.json</button>
+            <button class="btn btn-primary" id="exportPublishBtn" type="button">تصدير data.json للنشر</button>
+            <button class="btn btn-gold" id="exportFullBtn" type="button">تصدير midan_backup.json</button>
             <label class="btn btn-outline" style="cursor:pointer;">استيراد JSON <input type="file" id="importFile" accept=".json" style="display:none;" /></label>
           </div>
         </div>
@@ -344,9 +338,9 @@
     function readStore(key, fallback) {
       try {
         const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : structuredClone(fallback);
+        return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(fallback));
       } catch {
-        return structuredClone(fallback);
+        return JSON.parse(JSON.stringify(fallback));
       }
     }
 
@@ -435,6 +429,16 @@
       });
     }
 
+    function downloadJson(filename, payload) {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     function checkAuth() {
       const ok = sessionStorage.getItem(AUTH_KEY) === "1";
       document.getElementById("loginScreen").style.display = ok ? "none" : "flex";
@@ -454,7 +458,6 @@
       document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + btn.dataset.tab));
     }));
 
-    // قفل وفتح الشكاوى
     function loadComplaintsConfig() {
       const cfg = readStore(KEYS.complaintsConfig, DEFAULTS.complaintsConfig);
       const badge = document.getElementById("complaintsStateBadge");
@@ -482,7 +485,6 @@
       if (writeStore(KEYS.complaintsConfig, cfg)) showToast("تم حفظ إعداد القفل");
     });
 
-    // الغلاف
     function loadHeroForm() {
       const h = readStore(KEYS.hero, DEFAULTS.hero);
       document.getElementById("heroBadgeIn").value = h.badge || "";
@@ -507,7 +509,6 @@
       if (writeStore(KEYS.hero, data)) { loadHeroForm(); showToast("تم تحديث الغلاف"); }
     });
 
-    // الأخبار
     document.getElementById("newsForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const list = readStore(KEYS.news, []);
@@ -522,7 +523,6 @@
     window.editNews = (id) => { const item = readStore(KEYS.news, []).find((x) => x.id === id); if (!item) return; document.getElementById("newsId").value = item.id; document.getElementById("newsTitle").value = item.title; document.getElementById("newsCat").value = item.category; document.getElementById("newsDate").value = item.date; document.getElementById("newsSummary").value = item.summary; draftImages.news = item.image || ""; document.getElementById("newsImgUrl").value = (item.image || "").startsWith("http") ? item.image : ""; setPreview("newsPreview", item.image || ""); document.getElementById("newsFormTitle").textContent = "تعديل خبر"; };
     window.deleteNews = (id) => writeStore(KEYS.news, readStore(KEYS.news, []).filter((x) => x.id !== id));
 
-    // المقالات
     document.getElementById("articleForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const list = readStore(KEYS.articles, []);
@@ -537,7 +537,6 @@
     window.editArticle = (id) => { const item = readStore(KEYS.articles, []).find((x) => x.id === id); if (!item) return; document.getElementById("artId").value = item.id; document.getElementById("artTitle").value = item.title; document.getElementById("artKind").value = item.kind || "رمز ومعلم"; document.getElementById("artAuthor").value = item.author || ""; document.getElementById("artDate").value = item.date || ""; document.getElementById("artExcerpt").value = item.excerpt || ""; document.getElementById("artBody").value = item.body || ""; draftImages.art = item.image || ""; document.getElementById("artImgUrl").value = (item.image || "").startsWith("http") ? item.image : ""; setPreview("artPreview", item.image || ""); document.getElementById("artFormTitle").textContent = "تعديل عنصر"; };
     window.deleteArticle = (id) => writeStore(KEYS.articles, readStore(KEYS.articles, []).filter((x) => x.id !== id));
 
-    // الفيديوهات (إضافة + تعديل + حذف)
     document.getElementById("videoForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const list = readStore(KEYS.videos, []);
@@ -552,7 +551,6 @@
     window.editVideo = (id) => { const item = readStore(KEYS.videos, []).find((x) => x.id === id); if (!item) return; document.getElementById("vidId").value = item.id; document.getElementById("vidTitle").value = item.title; document.getElementById("vidUrl").value = item.url; document.getElementById("vidNote").value = item.note || ""; document.getElementById("vidFormTitle").textContent = "تعديل فيديو"; };
     window.deleteVideo = (id) => writeStore(KEYS.videos, readStore(KEYS.videos, []).filter((x) => x.id !== id));
 
-    // الدليل والخدمات (إضافة + تعديل + حذف)
     document.getElementById("dirForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const list = readStore(KEYS.directory, []);
@@ -567,13 +565,23 @@
     window.editDir = (id) => { const item = readStore(KEYS.directory, []).find((x) => x.id === id); if (!item) return; document.getElementById("dirId").value = item.id; document.getElementById("dirName").value = item.name; document.getElementById("dirCat").value = item.category; document.getElementById("dirArea").value = item.area; document.getElementById("dirPhone").value = item.phone || ""; document.getElementById("dirNotes").value = item.notes || ""; document.getElementById("dirFormTitle").textContent = "تعديل جهة"; };
     window.deleteDir = (id) => writeStore(KEYS.directory, readStore(KEYS.directory, []).filter((x) => x.id !== id));
 
-    // الشكاوى
     window.saveComplaint = (ticket, idx) => { const list = readStore(KEYS.complaints, []); const item = list.find((c) => c.ticket === ticket); if (!item) return; item.status = document.getElementById("st-" + idx).value; item.reply = document.getElementById("rep-" + idx).value.trim(); writeStore(KEYS.complaints, list); showToast("تم تحديث الشكوى"); };
     window.deleteComplaint = (ticket) => writeStore(KEYS.complaints, readStore(KEYS.complaints, []).filter((c) => c.ticket !== ticket));
 
-    // نسخ احتياطي
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      const payload = {
+    document.getElementById("exportPublishBtn").addEventListener("click", () => {
+      downloadJson("data.json", {
+        hero: readStore(KEYS.hero, DEFAULTS.hero),
+        complaintsConfig: readStore(KEYS.complaintsConfig, DEFAULTS.complaintsConfig),
+        news: readStore(KEYS.news, []),
+        articles: readStore(KEYS.articles, []),
+        videos: readStore(KEYS.videos, []),
+        directory: readStore(KEYS.directory, [])
+      });
+      showToast("تم تصدير data.json للنشر");
+    });
+
+    document.getElementById("exportFullBtn").addEventListener("click", () => {
+      downloadJson("midan_backup.json", {
         hero: readStore(KEYS.hero, DEFAULTS.hero),
         complaintsConfig: readStore(KEYS.complaintsConfig, DEFAULTS.complaintsConfig),
         news: readStore(KEYS.news, []),
@@ -581,9 +589,8 @@
         videos: readStore(KEYS.videos, []),
         directory: readStore(KEYS.directory, []),
         complaints: readStore(KEYS.complaints, [])
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "midan_backup.json"; a.click();
+      });
+      showToast("تم تصدير النسخة الكاملة");
     });
 
     document.getElementById("importFile").addEventListener("change", (e) => {

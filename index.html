@@ -248,7 +248,6 @@
   </footer>
 
   <script>
-    const DATA_URL = "./data.json";
     const REV_KEY = "midan_rev";
     const CHANNEL_NAME = "midan_sync_channel";
     const KEYS = {
@@ -310,11 +309,6 @@
       }
     }
 
-    function hasLocal(key) {
-      return localStorage.getItem(key) !== null;
-    }
-
-    // أولوية المحتوى العام وحالة القفل: data.json ثم localStorage كاحتياط
     function getPublicValue(key, fallback) {
       if (remoteData && remoteData[key] !== undefined && remoteData[key] !== null) {
         return remoteData[key];
@@ -325,19 +319,19 @@
     async function loadRemoteData() {
       const note = document.getElementById("dataSourceNote");
       try {
-        const res = await fetch(DATA_URL, { cache: "no-store" });
+        const url = "./data.json?v=" + Date.now();
+        const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const json = await res.json();
         if (json && typeof json === "object") {
           remoteData = json;
-          // مزامنة النسخة الاحتياطية المحلية للمحتوى العام فقط إذا لم يجرِ المستخدم تعديلاً أحدث محلياً
-          if (!hasLocal(KEYS.hero) && json.hero) localStorage.setItem(KEYS.hero, JSON.stringify(json.hero));
-          if (!hasLocal(KEYS.news) && Array.isArray(json.news)) localStorage.setItem(KEYS.news, JSON.stringify(json.news));
-          if (!hasLocal(KEYS.articles) && Array.isArray(json.articles)) localStorage.setItem(KEYS.articles, JSON.stringify(json.articles));
-          if (!hasLocal(KEYS.videos) && Array.isArray(json.videos)) localStorage.setItem(KEYS.videos, JSON.stringify(json.videos));
-          if (!hasLocal(KEYS.directory) && Array.isArray(json.directory)) localStorage.setItem(KEYS.directory, JSON.stringify(json.directory));
-          if (!hasLocal(KEYS.complaintsConfig) && json.complaintsConfig) localStorage.setItem(KEYS.complaintsConfig, JSON.stringify(json.complaintsConfig));
-          note.textContent = "مصدر المحتوى: data.json (احتياط localStorage مفعل)";
+          if (json.hero) localStorage.setItem(KEYS.hero, JSON.stringify(json.hero));
+          if (Array.isArray(json.news)) localStorage.setItem(KEYS.news, JSON.stringify(json.news));
+          if (Array.isArray(json.articles)) localStorage.setItem(KEYS.articles, JSON.stringify(json.articles));
+          if (Array.isArray(json.videos)) localStorage.setItem(KEYS.videos, JSON.stringify(json.videos));
+          if (Array.isArray(json.directory)) localStorage.setItem(KEYS.directory, JSON.stringify(json.directory));
+          if (json.complaintsConfig) localStorage.setItem(KEYS.complaintsConfig, JSON.stringify(json.complaintsConfig));
+          note.textContent = "مصدر المحتوى: data.json المحدّث";
           renderAll();
           return;
         }
