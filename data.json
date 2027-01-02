@@ -70,6 +70,12 @@
   ],
   "videos": [
     {
+      "id": "v_1798900085044",
+      "title": "سقوط شظايا صاروخ في درعا",
+      "url": "https://youtu.be/OtuvNyPU12w?si=SnYsAaN1F1PBwdFl",
+      "note": "المصدر الاخبارية السورية"
+    },
+    {
       "id": "v1",
       "title": "جولة في حي الميدان",
       "url": "https://youtu.be/PjMIcRoM0JA?si=uknjq0ALY0aQERIK",
@@ -81,8 +87,8 @@
       "id": "d1",
       "name": "صيدلية الميدان المناوبة الحديثة",
       "category": "أطباء وصيدليات",
-      "area": "الميدان التحتاني",
-      "phone": "0110000001",
+      "area": "الميدان كورنيش",
+      "phone": "0933333333",
       "notes": "مناوبة مسائية"
     }
   ]
